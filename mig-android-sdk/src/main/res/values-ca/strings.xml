@@ -8,7 +8,7 @@
     <string name="no_avatar_user">Usuario sin avatar</string>
     <string name="see_booking">Ver reserva</string>
     <string name="exit">Salir</string>
-    <string name="module_load_error">Error al cargar el módulo</string>
+    <string name="module_load_error">Error en carregar el mòdul</string>
     <string name="dashboard">Dashboard</string>
     <string name="competitions">Competiciones</string>
     <string name="teams">Equipos</string>
@@ -45,7 +45,7 @@
     <string name="no_qr_code_required">No se requiere QR</string>
     <string name="qr_code">Código QR</string>
     <string name="players_label">Players</string>
-    <string name="close_label">Cerrar</string>
+    <string name="close_label">Tanca</string>
     <string name="profile_name_label">Nombre</string>
     <string name="profile_lastname_label">Apellidos</string>
     <string name="profile_id_label">DNI</string>
@@ -192,4 +192,9 @@
     <string name="rules_section_pdf">Documento PDF</string>
     <string name="contact_card_title">¿QUIERES SABER MÁS?</string>
     <string name="contact_join_discord">Unirse a Discord</string>
+    <string name="auth_session_expired">La teva sessió ha caducat. Torna a iniciar sessió a l\'app.</string>
+    <string name="auth_identity_link_required">El teu compte necessita una verificació. Contacta amb el suport de Madrid in Game.</string>
+    <string name="auth_forbidden">No tens permís per fer aquesta acció.</string>
+    <string name="auth_service_unavailable">El servei no està disponible temporalment. Torna-ho a provar d\'aquí a uns minuts.</string>
+    <string name="common_retry">Torna-ho a provar</string>
 </resources>

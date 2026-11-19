@@ -1,5 +1,7 @@
 package com.diverger.mig_android_sdk.ui.components
 
+import com.diverger.mig_android_sdk.network.MigAsyncImage
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,7 +38,6 @@ import coil.request.ImageRequest
 import com.diverger.mig_android_sdk.R
 import com.diverger.mig_android_sdk.data.EventModel
 import com.diverger.mig_android_sdk.data.PlayerModel
-import com.diverger.mig_android_sdk.data.UnsafeAsyncImage
 import com.diverger.mig_android_sdk.data.UserManager
 import com.diverger.mig_android_sdk.support.EnvironmentManager
 import com.diverger.mig_android_sdk.ui.competitions.formatDateFromShort
@@ -181,7 +182,7 @@ private fun PlayerAvatar(player: PlayerModel) {
             ?.let { "${EnvironmentManager.getAssetsBaseUrl()}$it" }
 
         if (imageUrl != null) {
-            UnsafeAsyncImage(
+            MigAsyncImage(
                 model = ImageRequest.Builder(LocalContext.current)
                     .data(imageUrl)
                     .crossfade(true)

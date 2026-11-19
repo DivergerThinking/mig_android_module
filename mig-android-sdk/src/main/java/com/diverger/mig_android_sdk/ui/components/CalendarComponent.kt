@@ -1,5 +1,7 @@
 package com.diverger.mig_android_sdk.ui.components
 
+import com.diverger.mig_android_sdk.network.MigAsyncImage
+
 import CustomCalendarView
 import SelectTeamBottomSheet
 import androidx.compose.foundation.background
@@ -41,7 +43,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import coil.request.ImageRequest
 import com.diverger.mig_android_sdk.R
-import com.diverger.mig_android_sdk.data.UnsafeAsyncImage
 import com.diverger.mig_android_sdk.data.UserManager
 import com.diverger.mig_android_sdk.support.EnvironmentManager
 import com.diverger.mig_android_sdk.support.localizedString
@@ -69,7 +70,7 @@ fun CalendarComponent(
             verticalAlignment = Alignment.CenterVertically
         ) {
             teamLogo?.let { imageName ->
-                UnsafeAsyncImage(
+                MigAsyncImage(
                     model = ImageRequest.Builder(LocalContext.current)
                         .data("${EnvironmentManager.getAssetsBaseUrl()}${imageName}")
                         .crossfade(true)

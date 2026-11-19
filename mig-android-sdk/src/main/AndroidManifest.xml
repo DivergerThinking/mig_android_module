@@ -10,7 +10,7 @@
         >
         <activity
             android:name=".MIGSDKActivity"
-            android:exported="true"
+            android:exported="false"
             android:theme="@style/Theme.AppCompat.Light.NoActionBar" />
 
         <!-- Backport del Photo Picker vía Google Play services (API < 30) -->

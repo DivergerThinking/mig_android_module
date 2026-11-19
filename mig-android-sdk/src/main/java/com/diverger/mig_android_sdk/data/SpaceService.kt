@@ -1,5 +1,7 @@
 package com.diverger.mig_android_sdk.data
 
+import com.diverger.mig_android_sdk.network.MigHttp
+
 import com.diverger.mig_android_sdk.support.EnvironmentManager
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -13,17 +15,15 @@ interface SpaceServiceApi {
     suspend fun getSpaces(
         @Query("fields") fields: String = "*,translations.*,slots.*",
         @Query("filter[group][_eq]") group: Boolean = false,
-        @Header("Authorization") token: String
     ): SpaceResponse
 }
 
 object SpaceService {
     private val BASE_URL = EnvironmentManager.getBaseUrl()
-    private val TOKEN = "Bearer ${UserManager.getAccessToken()}"
 
     private val service: SpaceServiceApi by lazy {
         Retrofit.Builder()
-            .client(getUnsafeOkHttpClient())
+            .client(MigHttp.client)
             .baseUrl(BASE_URL)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
@@ -33,7 +33,7 @@ object SpaceService {
     suspend fun fetchSpaces(): Result<List<Space>> {
         return withContext(Dispatchers.IO) {
             try {
-                val response = service.getSpaces(token = TOKEN)
+                val response = service.getSpaces()
                 val spaces = response.data.mapNotNull { item ->
                     item.translations.find { it.languagesCode == "es" }?.let { translation ->
                         Space(

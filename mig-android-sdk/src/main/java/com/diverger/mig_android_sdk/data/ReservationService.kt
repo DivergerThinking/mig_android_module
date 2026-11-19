@@ -1,14 +1,14 @@
 package com.diverger.mig_android_sdk.data
 
+import com.diverger.mig_android_sdk.network.MigHttp
+
 import com.diverger.mig_android_sdk.support.EnvironmentManager
 import com.google.gson.annotations.SerializedName
-import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
-import retrofit2.http.Header
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
@@ -23,26 +23,22 @@ interface ReservationService {
         @Query("filter[team][_null]") team: String = "true",
         @Query("filter[training][_null]") training: String = "true",  // ← AÑADIDO
         @Query("fields") fields: String = "id,date,slot.*,qrImage,qrValue,times.gaming_space_times_id.time,times.gaming_space_times_id.id,slot.space.*,slot.space.translations.*",
-        @Header("Authorization") token: String
     ): ReservationResponse
 
     @POST("gaming_space_reserves")
     suspend fun createReservation(
         @Body reservation: ReservationWrapper,
-        @Header("Authorization") token: String
     ): ReservationCreatedResponse
 
     @PATCH("gaming_space_reserves/{id}")
     suspend fun updateReservation(
         @Path("id") id: Int,
         @Body reservation: ReservationWrapper,
-        @Header("Authorization") token: String
     ): ReservationCreatedResponse
 
     @DELETE("gaming_space_reserves/{id}")
     suspend fun deleteReservation(
         @Path("id") id: Int,
-        @Header("Authorization") token: String
     ): Unit
 
     // 📌 Obtener reservas de equipo
@@ -51,7 +47,6 @@ interface ReservationService {
         @Query("filter[team][_eq]") teamId: String,
         @Query("filter[status][_neq]") status: String = "cancelled",
         @Query("fields") fields: String = "id,date,slot.*,times.gaming_space_times_id.time,times.gaming_space_times_id.id,slot.space.*,slot.space.translations.*",
-        @Header("Authorization") token: String
     ): ReservationResponse
 
     // 📌 Ocupación de slots por espacio y fecha
@@ -61,7 +56,6 @@ interface ReservationService {
         @Query("filter[date][_eq]") date: String,
         @Query("fields") fields: String = "slot.id,times.gaming_space_times_id.id",
         @Query("limit") limit: String = "-1",
-        @Header("Authorization") token: String
     ): SlotOccupancyResponse
 
     // 📌 Obtener reservas de equipo filtradas por usuario
@@ -71,22 +65,13 @@ interface ReservationService {
         @Query("filter[user][_eq]") userId: String,
         @Query("filter[status][_neq]") status: String = "cancelled",
         @Query("fields") fields: String = "id,date,slot.*,times.gaming_space_times_id.time,times.gaming_space_times_id.id",
-        @Header("Authorization") token: String
     ): ReservationResponse
 }
 
 object ReservationApi {
     private val BASE_URL = EnvironmentManager.getBaseUrl()
-    private val TOKEN = "Bearer ${UserManager.getAccessToken()}"
 
-    private val loggingInterceptor = HttpLoggingInterceptor().apply {
-        level = HttpLoggingInterceptor.Level.BODY
-    }
-
-    private val httpClient = getUnsafeOkHttpClient()
-        .newBuilder()
-        .addInterceptor(loggingInterceptor)
-        .build()
+    private val httpClient = MigHttp.client
 
     val service: ReservationService by lazy {
         Retrofit.Builder()
@@ -99,7 +84,7 @@ object ReservationApi {
 
     suspend fun getReservations(userId: String): Result<List<Reservation>> {
         return try {
-            val response = service.getReservationsByUser(userId, token = TOKEN)
+            val response = service.getReservationsByUser(userId)
             Result.success(response.data)
         } catch (e: Exception) {
             Result.failure(e)
@@ -109,7 +94,7 @@ object ReservationApi {
     // ✅ Obtener reservas de equipo
     suspend fun getReservationsByTeam(teamId: String): Result<List<Reservation>> {
         return try {
-            val response = service.getReservationsByTeam(teamId, token = TOKEN)
+            val response = service.getReservationsByTeam(teamId)
             Result.success(response.data)
         } catch (e: Exception) {
             Result.failure(e)
@@ -119,7 +104,7 @@ object ReservationApi {
     // ✅ Obtener reservas de equipo filtradas por usuario
     suspend fun getReservationsByTeamAndUser(teamId: String, userId: String): Result<List<Reservation>> {
         return try {
-            val response = service.getReservationsByTeamAndUser(teamId, userId, token = TOKEN)
+            val response = service.getReservationsByTeamAndUser(teamId, userId)
             Result.success(response.data)
         } catch (e: Exception) {
             Result.failure(e)
@@ -128,7 +113,7 @@ object ReservationApi {
 
     suspend fun createReservation(reservation: ReservationWrapper): Result<ReservationCreated> {
         return try {
-            val response = service.createReservation(reservation, token = TOKEN).data
+            val response = service.createReservation(reservation).data
             Result.success(response) // ✅ Si se ejecuta correctamente, devolvemos `Result.success`
         } catch (e: Exception) {
             Result.failure(e) // ✅ Si hay error, devolvemos `Result.failure`
@@ -138,7 +123,7 @@ object ReservationApi {
 
     suspend fun updateReservation(reservation: ReservationWrapper): Result<ReservationCreated> {
         return try {
-            val response = service.updateReservation(reservation.id!!, reservation, token = TOKEN).data
+            val response = service.updateReservation(reservation.id!!, reservation).data
             Result.success(response) // ✅ Si se ejecuta correctamente, devolvemos `Result.success`
         } catch (e: Exception) {
             Result.failure(e) // ✅ Si hay error, devolvemos `Result.failure`
@@ -149,8 +134,7 @@ object ReservationApi {
         return try {
             val response = service.getReservationsBySlots(
                 slotIds = slotIds.joinToString(","),
-                date = date,
-                token = TOKEN
+                date = date
             )
             Result.success(response.data)
         } catch (e: Exception) {
@@ -160,7 +144,7 @@ object ReservationApi {
 
     suspend fun deleteReservation(id: Int): Result<Unit> {
         return try {
-            service.deleteReservation(id, token = TOKEN)
+            service.deleteReservation(id)
             Result.success(Unit) // ✅ Si se ejecuta correctamente, devolvemos `Result.success`
         } catch (e: Exception) {
             Result.failure(e) // ❌ Si hay error, devolvemos `Result.failure`

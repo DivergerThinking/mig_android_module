@@ -67,7 +67,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.diverger.mig_android_sdk.data.User
-import com.diverger.mig_android_sdk.data.MadridInGameUserData
+import com.diverger.mig_android_sdk.auth.MIGAuthError
+import com.diverger.mig_android_sdk.auth.MIGIdTokenProvider
 import com.diverger.mig_android_sdk.data.UserManager
 import com.diverger.mig_android_sdk.support.StringResourcesProvider
 import com.diverger.mig_android_sdk.ui.competitions.CompetitionsScreen
@@ -87,52 +88,66 @@ import compose.icons.fontawesomeicons.solid.Users
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
+/**
+ * Embeds the module in a Compose host. Same contract as [MadridInGameAndroidModuleEntryPoint.launch].
+ */
 @Composable
-fun MadridInGameAndroidModule(email: String,
-                              userName: String? = null,
-                              dni: String? = null,
-                              accessToken: String,
-                              logoMIG: Int? = null,
-                              qrMiddleLogo: Int? = null) {
-    val madridInGameUserData = MadridInGameUserData(
-        email = email,
-        userName = userName ?: "",
-        dni = dni,
-        logoMIG = logoMIG,
-        qrMiddleLogo = qrMiddleLogo
-    )
-    MIGAndroidSDKScreen(madridInGameUserData, accessToken = accessToken)
+fun MadridInGameAndroidModule(
+    idToken: String,
+    idTokenProvider: MIGIdTokenProvider,
+    logoMIG: Int? = null,
+    qrMiddleLogo: Int? = null,
+    isPreRelease: Boolean = false,
+) {
+    remember(idToken) {
+        MadridInGameAndroidModuleEntryPoint.configure(idToken, idTokenProvider, logoMIG, qrMiddleLogo, isPreRelease)
+    }
+    MIGAndroidSDKScreen()
 }
 
 @Composable
-fun MIGAndroidSDKScreen(madridInGameUserData: MadridInGameUserData,
-                        accessToken: String) {
+internal fun MIGAndroidSDKScreen() {
     val viewModel: MIGSDKViewModel = viewModel()
     val user by viewModel.user.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
-    val errorMessage by viewModel.errorMessage.collectAsState()
-
-    LaunchedEffect(madridInGameUserData.email, accessToken) {
-        viewModel.initializeUser(
-            madridInGameUserData,
-            accessToken = accessToken
-        )
-    }
+    val error by viewModel.error.collectAsState()
 
     Box(modifier = Modifier.fillMaxSize()) {
         when {
             isLoading -> {
                 CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
             }
-            errorMessage != null -> {
-                Column(modifier = Modifier.align(Alignment.Center)) {
-                    Text(stringResource(R.string.module_load_error), color = MaterialTheme.colorScheme.error)
-                    Text(errorMessage.orEmpty(), color = MaterialTheme.colorScheme.onBackground)
-                }
+            error != null -> {
+                ModuleErrorView(
+                    error = error!!,
+                    onRetry = viewModel::retry,
+                    modifier = Modifier.align(Alignment.Center),
+                )
             }
             user != null -> {
                 MainScreen(user!!)
             }
+        }
+    }
+}
+
+@Composable
+private fun ModuleErrorView(error: MIGAuthError, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    val activity = LocalActivity.current
+    Column(
+        modifier = modifier.padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(stringResource(R.string.module_load_error), color = MaterialTheme.colorScheme.error)
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(stringResource(error.messageRes), color = MaterialTheme.colorScheme.onBackground)
+        Spacer(modifier = Modifier.height(16.dp))
+        Row {
+            if (error.isRetryable) {
+                Button(onClick = onRetry) { Text(stringResource(R.string.common_retry)) }
+                Spacer(modifier = Modifier.width(12.dp))
+            }
+            TextButton(onClick = { activity?.finish() }) { Text(stringResource(R.string.close_label)) }
         }
     }
 }

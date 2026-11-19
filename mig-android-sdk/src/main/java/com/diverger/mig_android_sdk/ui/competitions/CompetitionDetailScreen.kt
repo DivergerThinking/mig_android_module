@@ -1,5 +1,7 @@
 package com.diverger.mig_android_sdk.ui.competitions
 
+import com.diverger.mig_android_sdk.network.MigHttp
+
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -55,7 +57,6 @@ import com.diverger.mig_android_sdk.data.Split
 import com.diverger.mig_android_sdk.data.Tournament
 import com.diverger.mig_android_sdk.data.TournamentInscriptionRequest
 import com.diverger.mig_android_sdk.data.UserManager
-import com.diverger.mig_android_sdk.data.getUnsafeOkHttpClient
 import kotlinx.coroutines.launch
 import com.diverger.mig_android_sdk.support.EnvironmentManager
 import com.diverger.mig_android_sdk.support.LocalizationManager
@@ -890,7 +891,7 @@ fun PdfViewer(url: String, modifier: Modifier = Modifier) {
     LaunchedEffect(url) {
         withContext(Dispatchers.IO) {
             try {
-                val client = getUnsafeOkHttpClient()
+                val client = MigHttp.client
                 val request = Request.Builder().url(url).build()
                 val response = client.newCall(request).execute()
                 val bytes = response.body?.bytes() ?: throw Exception("Empty body")

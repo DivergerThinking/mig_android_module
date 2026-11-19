@@ -222,4 +222,9 @@
     <string name="details_card_splits_season_desc">The season is divided into splits. Each split has its own ranking and final prize.</string>
     <string name="details_card_participation_title">Participation</string>
     <string name="details_card_participation_desc">The league is open to players of all skill levels.</string>
+    <string name="auth_session_expired">Your session has expired. Please sign in again in the app.</string>
+    <string name="auth_identity_link_required">Your account needs to be verified. Please contact Madrid in Game support.</string>
+    <string name="auth_forbidden">You don\'t have permission to do this.</string>
+    <string name="auth_service_unavailable">The service is temporarily unavailable. Please try again in a few minutes.</string>
+    <string name="common_retry">Retry</string>
 </resources>

@@ -32,10 +32,10 @@ import androidx.compose.ui.unit.dp
 import coil.request.ImageRequest
 import com.diverger.mig_android_sdk.R
 import com.diverger.mig_android_sdk.data.Team
-import com.diverger.mig_android_sdk.data.UnsafeAsyncImage
 import com.diverger.mig_android_sdk.data.User
 import com.diverger.mig_android_sdk.data.UserManager
 import com.diverger.mig_android_sdk.support.EnvironmentManager
+import com.diverger.mig_android_sdk.network.MigAsyncImage
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.CheckCircle
 
@@ -92,7 +92,7 @@ fun TeamSelectionItem(team: Team, onClick: () -> Unit) {
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        UnsafeAsyncImage(
+        MigAsyncImage(
             model = ImageRequest.Builder(LocalContext.current)
                 .data("${EnvironmentManager.getAssetsBaseUrl()}${team.picture}")
                 .crossfade(true)

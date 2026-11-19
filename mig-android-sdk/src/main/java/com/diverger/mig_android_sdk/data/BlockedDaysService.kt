@@ -1,5 +1,7 @@
 package com.diverger.mig_android_sdk.data
 
+import com.diverger.mig_android_sdk.network.MigHttp
+
 import com.diverger.mig_android_sdk.support.EnvironmentManager
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -13,17 +15,15 @@ interface BlockedDaysApi {
     suspend fun getBlockedDates(
         @Query("fields") fields: String = "*",
         @Query("filter[date][_gte]") minDate: String,
-        @Header("Authorization") token: String
     ): BlockedDatesResponse
 }
 
 object BlockedDaysService {
     private val BASE_URL = EnvironmentManager.getBaseUrl()
-    private val TOKEN = "Bearer ${UserManager.getAccessToken()}"
 
     private val service: BlockedDaysApi by lazy {
         Retrofit.Builder()
-            .client(getUnsafeOkHttpClient())
+            .client(MigHttp.client)
             .baseUrl(BASE_URL)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
@@ -34,7 +34,7 @@ object BlockedDaysService {
         return withContext(Dispatchers.IO) {
             try {
                 val minDate = getCurrentDate() // Obtener la fecha actual en formato "yyyy-MM-dd"
-                val response = service.getBlockedDates(minDate = minDate, token = TOKEN)
+                val response = service.getBlockedDates(minDate = minDate)
                 val blockedDates = response.data.map { it.date }
                 Result.success(blockedDates)
             } catch (e: Exception) {

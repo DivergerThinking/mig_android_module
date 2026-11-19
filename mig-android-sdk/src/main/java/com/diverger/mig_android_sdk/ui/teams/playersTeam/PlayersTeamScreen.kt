@@ -1,5 +1,7 @@
 package com.diverger.mig_android_sdk.ui.teams.playersTeam
 
+import com.diverger.mig_android_sdk.network.MigAsyncImage
+
 import PlayersTeamViewModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -38,7 +40,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.request.ImageRequest
 import com.diverger.mig_android_sdk.R
 import com.diverger.mig_android_sdk.data.TeamUser
-import com.diverger.mig_android_sdk.data.UnsafeAsyncImage
 import com.diverger.mig_android_sdk.support.EnvironmentManager
 
 @Composable
@@ -96,7 +97,7 @@ fun PlayerItem(player: TeamUser) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (!player.userId.avatar.isNullOrEmpty()) {
-                UnsafeAsyncImage(
+                MigAsyncImage(
                     model = ImageRequest.Builder(LocalContext.current)
                         .data("${EnvironmentManager.getAssetsBaseUrl()}${player.userId.avatar}")
                         .crossfade(true)

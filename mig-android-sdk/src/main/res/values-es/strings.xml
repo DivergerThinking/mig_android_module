@@ -222,4 +222,9 @@
     <string name="details_card_splits_season_desc">La temporada está dividida en splits. Cada split tiene su propio ranking y premio final.</string>
     <string name="details_card_participation_title">Participación</string>
     <string name="details_card_participation_desc">La liga está abierta a jugadores de todos los niveles.</string>
+    <string name="auth_session_expired">Tu sesión ha caducado. Vuelve a iniciar sesión en la app.</string>
+    <string name="auth_identity_link_required">Tu cuenta necesita una verificación. Contacta con el soporte de Madrid in Game.</string>
+    <string name="auth_forbidden">No tienes permiso para realizar esta acción.</string>
+    <string name="auth_service_unavailable">El servicio no está disponible temporalmente. Inténtalo de nuevo en unos minutos.</string>
+    <string name="common_retry">Reintentar</string>
 </resources>

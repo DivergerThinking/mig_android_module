@@ -1,5 +1,7 @@
 package com.diverger.mig_android_sdk.data
 
+import com.diverger.mig_android_sdk.network.MigHttp
+
 import android.util.Log
 import com.diverger.mig_android_sdk.support.EnvironmentManager
 import com.google.gson.annotations.SerializedName
@@ -10,11 +12,6 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.*
 import java.lang.Exception
-import java.security.SecureRandom
-import java.security.cert.X509Certificate
-import javax.net.ssl.SSLContext
-import javax.net.ssl.TrustManager
-import javax.net.ssl.X509TrustManager
 
 // --------------------------- INTERFAZ API ---------------------------
 interface WeekTimeApiService {
@@ -22,18 +19,16 @@ interface WeekTimeApiService {
     suspend fun getWeekTimes(
         @Query("filter[value][_eq]") dayValue: Int,
         @Query("fields") fields: String = "*,times.gaming_space_times_id.time,times.gaming_space_times_id.id,times.gaming_space_times_id.value",
-        @Header("Authorization") token: String
     ): WeekTimeResponse
 }
 
 // --------------------------- SERVICIO DE SEMANA ---------------------------
 object WeekTimeService {
     private val BASE_URL = EnvironmentManager.getBaseUrl()
-    private val TOKEN = "Bearer ${UserManager.getAccessToken()}"
 
     private val api: WeekTimeApiService by lazy {
         Retrofit.Builder()
-            .client(getUnsafeOkHttpClient())
+            .client(MigHttp.client)
             .baseUrl(BASE_URL)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
@@ -43,7 +38,7 @@ object WeekTimeService {
     suspend fun fetchWeekTimeByDay(dayValue: Int): Result<List<GamingSpaceTime>> {
         return try {
             val response = withContext(Dispatchers.IO) {
-                api.getWeekTimes(dayValue, token = TOKEN)
+                api.getWeekTimes(dayValue)
             }
             val times = response.data.flatMap { weekData ->
                 weekData.times.map { it.gamingSpaceTime }

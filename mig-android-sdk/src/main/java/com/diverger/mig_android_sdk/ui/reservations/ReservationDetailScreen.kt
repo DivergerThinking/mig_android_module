@@ -1,5 +1,7 @@
 package com.diverger.mig_android_sdk.ui.reservations
 
+import com.diverger.mig_android_sdk.network.MigAsyncImage
+
 import ReservationDetailViewModel
 import android.app.Activity
 import android.graphics.Bitmap
@@ -69,7 +71,6 @@ import com.diverger.mig_android_sdk.R
 import com.diverger.mig_android_sdk.data.EventModel
 import com.diverger.mig_android_sdk.data.PlayerModel
 import com.diverger.mig_android_sdk.data.Reservation
-import com.diverger.mig_android_sdk.data.UnsafeAsyncImage
 import com.diverger.mig_android_sdk.data.UserManager
 import com.diverger.mig_android_sdk.support.EnvironmentManager
 import com.diverger.mig_android_sdk.support.StringResourcesProvider
@@ -266,7 +267,7 @@ private fun RemoteQrImage(url: String, contentDescription: String) {
             .background(Color.White, RoundedCornerShape(10.dp)),
         contentAlignment = Alignment.Center
     ) {
-        UnsafeAsyncImage(
+        MigAsyncImage(
             model = ImageRequest.Builder(LocalContext.current)
                 .data(url)
                 .crossfade(true)
@@ -467,7 +468,7 @@ private fun ColumnScope.ReservationRulesCardContent() {
 
     Spacer(modifier = Modifier.height(20.dp))
 
-    UnsafeAsyncImage(
+    MigAsyncImage(
         model = ImageRequest.Builder(LocalContext.current)
             .data("${EnvironmentManager.getBaseServerUrl()}/_next/static/media/reserve-rules.e49650ad.png")
             .crossfade(true)
@@ -511,7 +512,7 @@ fun PlayersCarousel(training: EventModel) {
 fun PlayerAvatar(player: PlayerModel) {
     Box(modifier = Modifier.size(50.dp)) {
         if (player.avatar != null) {
-            UnsafeAsyncImage(
+            MigAsyncImage(
                 model = ImageRequest.Builder(LocalContext.current)
                     .data("${EnvironmentManager.getAssetsBaseUrl()}${player.avatar}")
                     .crossfade(true)

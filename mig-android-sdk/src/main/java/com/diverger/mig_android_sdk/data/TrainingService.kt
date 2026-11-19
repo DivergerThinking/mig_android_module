@@ -1,5 +1,7 @@
 package com.diverger.mig_android_sdk.data
 
+import com.diverger.mig_android_sdk.network.MigHttp
+
 import android.util.Log
 import com.diverger.mig_android_sdk.support.EnvironmentManager
 import com.google.gson.annotations.SerializedName
@@ -12,7 +14,6 @@ import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
-import retrofit2.http.Header
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
@@ -25,36 +26,31 @@ interface TrainingService {
         @Query("filter[start_date][_gte]") startDateFrom: String = "\$NOW",
         @Query("sort[]") sort: String = "start_date",
         @Query("fields") fields: String = "id,start_date,time,players.users_id.id,players.users_id.avatar,players.users_id.email,players.users_id.first_name,type,reserves.*,reserves.team.name,reserves.team.picture,reserves.times.gaming_space_times_id.time,notes",
-        @Header("Authorization") token: String,
     ): TrainingResponse
 
     @DELETE("trainings/{id}")
     suspend fun deleteTraining(
         @Path("id") trainingId: String,
-        @Header("Authorization") token: String
     )
 
     @PATCH("trainings/{id}")
     suspend fun updateTraining(
         @Path("id") trainingId: String,
         @Body body: Map<String, @JvmSuppressWildcards Any>,
-        @Header("Authorization") token: String
     ): TrainingResponseModel
 
     @POST("trainings")
     suspend fun createTraining(
         @Body body: Map<String, @JvmSuppressWildcards Any>,
-        @Header("Authorization") token: String
     ): TrainingResponseModel
 }
 
 object TrainingApi {
     private val BASE_URL = EnvironmentManager.getBaseUrl()
-    private val TOKEN get() = "Bearer ${UserManager.getAccessToken()}"
 
     val service: TrainingService by lazy {
         Retrofit.Builder()
-            .client(getUnsafeOkHttpClient())
+            .client(MigHttp.client)
             .baseUrl(BASE_URL)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
@@ -63,7 +59,7 @@ object TrainingApi {
 
     suspend fun getTrainings(teamId: String? = null): Result<List<EventModel>> {
         return try {
-            val response = service.getAllTrainings(teamId, token = TOKEN)
+            val response = service.getAllTrainings(teamId)
             Result.success(response.data)
         } catch (e: Exception) {
             Result.failure(e)
@@ -82,7 +78,7 @@ object TrainingApi {
                 "players" to request.players,
                 "reserves" to request.reserves
             )
-            val response = service.createTraining(body, TOKEN)
+            val response = service.createTraining(body)
             Result.success(response.data)
         } catch (e: Exception) {
             Result.failure(e)
@@ -106,7 +102,7 @@ object TrainingApi {
                 "notes" to notes,
                 "players" to playersMapped
             )
-            val response = service.updateTraining(trainingId, body, TOKEN)
+            val response = service.updateTraining(trainingId, body)
             Result.success(response.data)
         } catch (e: Exception) {
             Result.failure(e)
@@ -116,7 +112,7 @@ object TrainingApi {
     suspend fun linkReservesToTraining(trainingId: String, reserveIds: List<Int>): Result<Unit> {
         return try {
             val body = mapOf<String, Any>("reserves" to reserveIds)
-            service.updateTraining(trainingId, body, TOKEN)
+            service.updateTraining(trainingId, body)
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -131,7 +127,7 @@ object TrainingApi {
         return try {
             val playersMapped = playerIds.map { mapOf("users_id" to it) }
             val body = mapOf<String, Any>("players" to playersMapped)
-            service.updateTraining(trainingId, body, TOKEN)
+            service.updateTraining(trainingId, body)
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -146,48 +142,32 @@ object TrainingApi {
         return withContext(Dispatchers.IO) {
             try {
                 val flowId = if (isIndividual) getIndividualFlowId() else getTeamFlowId()
-                val url = "${EnvironmentManager.getBaseServerUrl()}/cms/flows/trigger/$flowId"
-
-                Log.d("TrainingApi", "Triggering email flow: $url")
-                Log.d("TrainingApi", "Body: $body")
-
-                val client = getUnsafeOkHttpClient()
+                val url = EnvironmentManager.getFlowTriggerUrl(flowId)
                 val jsonBody = org.json.JSONObject(body).toString()
                 val mediaType = "application/json; charset=utf-8".toMediaTypeOrNull()
-                val requestBody = jsonBody.toRequestBody(mediaType)
-
                 val request = okhttp3.Request.Builder()
                     .url(url)
-                    .post(requestBody)
-                    .addHeader("Authorization", TOKEN)
-                    .addHeader("Content-Type", "application/json")
+                    .post(jsonBody.toRequestBody(mediaType))
                     .build()
 
-                val response = client.newCall(request).execute()
-                Log.d("TrainingApi", "Email flow response: ${response.code} ${response.message}")
-
-                if (response.isSuccessful) {
-                    Log.d("TrainingApi", "Email sent successfully")
-                    Result.success(Unit)
-                } else {
-                    val errorBody = response.body?.string()
-                    Log.e("TrainingApi", "Email flow failed: $errorBody")
-                    Result.failure(Exception("Flow trigger failed: ${response.code}"))
+                MigHttp.client.newCall(request).execute().use { response ->
+                    if (response.isSuccessful) Result.success(Unit)
+                    else Result.failure(Exception("Flow trigger failed: ${response.code}"))
                 }
             } catch (e: Exception) {
-                Log.e("TrainingApi", "Error triggering email flow: ${e.message}")
+                Log.e("TrainingApi", "Email flow failed: ${e.javaClass.simpleName}")
                 Result.failure(e)
             }
         }
     }
 
     private fun getIndividualFlowId(): String {
-        val isPro = EnvironmentManager.getBaseServerUrl().contains("webesports")
+        val isPro = EnvironmentManager.isProduction()
         return if (isPro) "4740cad9-f737-4eea-abf4-228b1d606e30" else "d0e0e727-d47f-48bd-92c9-85ba3046579f"
     }
 
     private fun getTeamFlowId(): String {
-        val isPro = EnvironmentManager.getBaseServerUrl().contains("webesports")
+        val isPro = EnvironmentManager.isProduction()
         return if (isPro) "a9754b93-655a-488c-b43f-5501ae6c3b11" else "3a753e17-6004-461d-b548-ad3cebdb3111"
     }
 
@@ -197,11 +177,11 @@ object TrainingApi {
      */
     suspend fun deleteTraining(trainingId: String, reserveIds: List<Int>): Result<Unit> {
         return try {
-            service.deleteTraining(trainingId, token = TOKEN)
+            service.deleteTraining(trainingId)
 
             for (reserveId in reserveIds) {
                 try {
-                    ReservationApi.service.deleteReservation(reserveId, token = TOKEN)
+                    ReservationApi.service.deleteReservation(reserveId)
                 } catch (e: Exception) {
                     e.printStackTrace()
                 }

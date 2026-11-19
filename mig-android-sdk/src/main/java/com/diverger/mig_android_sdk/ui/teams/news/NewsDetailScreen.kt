@@ -1,5 +1,7 @@
 package com.diverger.mig_android_sdk.ui.teams.news
 
+import com.diverger.mig_android_sdk.network.MigAsyncImage
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,7 +26,6 @@ import androidx.compose.ui.unit.dp
 import coil.request.ImageRequest
 import com.diverger.mig_android_sdk.R
 import com.diverger.mig_android_sdk.data.NewsModel
-import com.diverger.mig_android_sdk.data.UnsafeAsyncImage
 import com.diverger.mig_android_sdk.support.EnvironmentManager
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.XCircle
@@ -65,7 +66,7 @@ fun NewsDetailScreen(news: NewsModel, onDismiss: () -> Unit) {
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            UnsafeAsyncImage(
+            MigAsyncImage(
                 model = ImageRequest.Builder(LocalContext.current)
                     .data("${EnvironmentManager.getAssetsBaseUrl()}${news.image ?: ""}")
                     .crossfade(true)
