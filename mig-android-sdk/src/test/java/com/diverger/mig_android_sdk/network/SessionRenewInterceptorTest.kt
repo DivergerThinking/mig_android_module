@@ -42,8 +42,30 @@ class SessionRenewInterceptorTest {
     }
 
     @Test
+    fun `403 with a lost session renews and replays`() {
+        // data 403 → session probe 401 → renewal → replay 200
+        val chain = FakeChain(request("/api/data/items/trainings/"), ArrayDeque(listOf(403, 401, 200)))
+
+        val response = interceptor.intercept(chain)
+
+        assertEquals(200, response.code)
+        assertEquals(listOf("/api/data/items/trainings/", "/api/member/session/", "/api/data/items/trainings/"), chain.sent.map { it.url.encodedPath })
+        assertEquals(1, renewals.get())
+    }
+
+    @Test
+    fun `403 with a valid session is a real forbidden`() {
+        // data 403 → session probe 200 → no renewal
+        val chain = FakeChain(request("/api/data/items/trainings/"), ArrayDeque(listOf(403, 200)))
+
+        assertEquals(403, interceptor.intercept(chain).code)
+        assertEquals(2, chain.sent.size)
+        assertEquals(0, renewals.get())
+    }
+
+    @Test
     fun `other errors pass through`() {
-        for (code in listOf(200, 403, 409, 500)) {
+        for (code in listOf(200, 409, 500)) {
             val chain = FakeChain(request("/api/data/items/trainings/"), ArrayDeque(listOf(code)))
             assertEquals(code, interceptor.intercept(chain).code)
             assertEquals(1, chain.sent.size)

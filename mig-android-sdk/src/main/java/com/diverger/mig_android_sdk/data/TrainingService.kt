@@ -68,8 +68,8 @@ object TrainingApi {
 
     suspend fun createTraining(request: TrainingRequest): Result<TrainingCreatedData> {
         return try {
+            // The gateway sets the status; it only accepts team, notes, time, start_date, type, players, reserves.
             val body = mapOf<String, Any>(
-                "status" to request.status,
                 "type" to request.type,
                 "start_date" to request.startDate,
                 "time" to request.time,
@@ -135,10 +135,12 @@ object TrainingApi {
     }
 
     /**
-     * Trigger a Directus Flow to send a reservation email.
-     * iOS equivalent: DirectusService.shared.triggerFlow(flowId:body:)
+     * Asks the gateway to send the confirmation email of a reservation. The server builds the email
+     * from the record itself; the body is only `{"recordId": <reservation id>}`.
+     * iOS equivalent: DirectusService.shared.triggerFlow(flowId:recordId:)
      */
-    suspend fun triggerEmailFlow(isIndividual: Boolean, body: Map<String, String>): Result<Unit> {
+    suspend fun triggerEmailFlow(isIndividual: Boolean, reservationId: Int): Result<Unit> {
+        val body = mapOf("recordId" to reservationId)
         return withContext(Dispatchers.IO) {
             try {
                 val flowId = if (isIndividual) getIndividualFlowId() else getTeamFlowId()
@@ -252,7 +254,6 @@ data class PlayerModel(
 // ═══════════════════════════════════════════════════════════════
 
 data class TrainingRequest(
-    val status: String,
     val type: String,
     @SerializedName("start_date") val startDate: String,
     val time: String,

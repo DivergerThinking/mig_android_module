@@ -629,105 +629,112 @@ class ReservationFlowViewModel(
         val date = _selectedDate.value ?: return false
         val space = _selectedSpace.value ?: return false
         val slots = _selectedSlots.value; if (slots.isEmpty()) return false
-
-        val mappedTimes = slots.map { mapOf("gaming_space_times_id" to GamingSpaceTimeId(id = it.id)) }
         val formattedDate = try { dateFormatter.format(dateFormatter.parse(date)!!) } catch (_: Exception) { return false }
-
-        val reservation = ReservationWrapper(
-            id = null, status = "active", slot = findFreeSlot(space, slotOccupancyMap, slots),
-            date = formattedDate, user = userId, team = null, training = null,
-            qrImage = null, qrValue = null, timesContainer = mappedTimes, peripheralLoans = emptyList()
-        )
 
         _isProcessing.value = true
         return try {
-            val result = ReservationApi.createReservation(reservation)
-            if (result.isSuccess) {
-                val response = result.getOrNull()
-                if (response?.qrValue != null && response.id != null) {
-                    val qrBitmap = generateQrBitmap(response.qrValue, logoBitmap = withLogo)
-                    if (qrBitmap != null) {
-                        val qrImage = UploadImageService().uploadQrBitmap(qrBitmap, "${response.qrValue}.jpg")
-                        val updated = reservation.copy(id = response.id, qrImage = qrImage, qrValue = response.qrValue)
-                        val updateResult = ReservationApi.updateReservation(updated)
-                        if (updateResult.isSuccess) {
-                            // Create add-on if needed
-                            val addonSuccess = createAddonIfNeeded(userId, formattedDate, withLogo)
-                            // Send email
-                            sendIndividualReservationEmail(formattedDate, space.device, slots)
-                            _reservationSuccess.value = addonSuccess; addonSuccess
-                        } else { ReservationApi.deleteReservation(response.id); false }
-                    } else { ReservationApi.deleteReservation(response.id); false }
-                } else { response?.id?.let { ReservationApi.deleteReservation(it) }; false }
-            } else false
-        } catch (e: Exception) { Log.e("FlowVM", "Error creating reservation: ${e.message}"); false }
+            val success = bookIndividual(userId, formattedDate, space, slots, withLogo)
+            _reservationSuccess.value = success; success
+        } catch (e: Exception) { Log.e("FlowVM", "Error creating reservation: ${e.javaClass.simpleName}"); false }
         finally { _isProcessing.value = false }
     }
 
+    /**
+     * Creates the main reservation (+ QR), the optional add-on linked with `companion_of`,
+     * and asks the server to send the confirmation email.
+     */
+    private suspend fun bookIndividual(
+        userId: String, date: String, space: Space, slots: List<GamingSpaceTime>, withLogo: Bitmap?,
+    ): Boolean {
+        val request = NewReservationRequest(
+            date = date, user = userId, slot = findFreeSlot(space, slotOccupancyMap, slots),
+            times = NewReservationRequest.times(slots.map { it.id }),
+        )
+        val created = ReservationApi.createReservation(request).getOrNull() ?: return false
+        val reservationId = created.id ?: return false
+        if (!attachQr(reservationId, created.qrValue, withLogo)) {
+            ReservationApi.deleteReservation(reservationId)
+            return false
+        }
+        val addonSuccess = createAddonIfNeeded(userId, date, reservationId, withLogo)
+        sendReservationEmail(isIndividual = true, reservationId = reservationId)
+        return addonSuccess
+    }
+
+    /** Uploads the QR image and links it to the reservation (the only field the gateway lets us PATCH). */
+    private suspend fun attachQr(reservationId: Int, qrValue: String?, withLogo: Bitmap?): Boolean {
+        val value = qrValue ?: return false
+        val qrBitmap = generateQrBitmap(value, logoBitmap = withLogo) ?: return false
+        val qrImage = UploadImageService().uploadQrBitmap(qrBitmap, "$value.jpg")
+        return ReservationApi.attachQrImage(reservationId, qrImage).isSuccess
+    }
+
     /** Creates simulator or extra space add-on reservation if the user opted in */
-    private suspend fun createAddonIfNeeded(userId: String, date: String, withLogo: Bitmap?): Boolean {
-        // Simulator add-on
+    private suspend fun createAddonIfNeeded(userId: String, date: String, mainReservationId: Int, withLogo: Bitmap?): Boolean {
         if (_wantsSimulator.value && _simulatorSelectedSlots.value.isNotEmpty()) {
             val simSpace = _simulatorSpace.value ?: return true
             val slotId = findFreeSlot(simSpace, simulatorSlotOccupancyMap, _simulatorSelectedSlots.value)
-            return createAddonReservation(userId, date, slotId, _simulatorSelectedSlots.value, withLogo)
+            return createAddonReservation(userId, date, slotId, _simulatorSelectedSlots.value, mainReservationId, withLogo)
         }
-        // Extra space add-on
         if (_wantsExtraSpace.value && _extraSpaceSelectedSlots.value.isNotEmpty()) {
             val extra = _extraSpace.value ?: return true
             val slotId = findFreeSlot(extra, extraSpaceSlotOccupancyMap, _extraSpaceSelectedSlots.value)
-            return createAddonReservation(userId, date, slotId, _extraSpaceSelectedSlots.value, withLogo)
+            return createAddonReservation(userId, date, slotId, _extraSpaceSelectedSlots.value, mainReservationId, withLogo)
         }
         return true
     }
 
-    private suspend fun createAddonReservation(userId: String, date: String, slotId: Int, times: List<GamingSpaceTime>, withLogo: Bitmap?): Boolean {
-        val mappedTimes = times.map { mapOf("gaming_space_times_id" to GamingSpaceTimeId(id = it.id)) }
-        val wrapper = ReservationWrapper(
-            id = null, status = "active", slot = slotId,
-            date = date, user = userId, team = null, training = null,
-            qrImage = null, qrValue = null, timesContainer = mappedTimes, peripheralLoans = emptyList()
-        )
+    private suspend fun createAddonReservation(
+        userId: String, date: String, slotId: Int, times: List<GamingSpaceTime>, mainReservationId: Int, withLogo: Bitmap?,
+    ): Boolean {
         return try {
-            val result = ReservationApi.createReservation(wrapper)
-            if (result.isSuccess) {
-                val response = result.getOrNull()
-                if (response?.qrValue != null && response.id != null) {
-                    val qr = generateQrBitmap(response.qrValue, logoBitmap = withLogo)
-                    if (qr != null) {
-                        val qrImage = UploadImageService().uploadQrBitmap(qr, "${response.qrValue}.jpg")
-                        ReservationApi.updateReservation(wrapper.copy(id = response.id, qrImage = qrImage, qrValue = response.qrValue))
-                    }
-                }
-                true
-            } else false
-        } catch (e: Exception) { Log.e("FlowVM", "Error addon: ${e.message}"); false }
+            val request = NewReservationRequest(
+                date = date, user = userId, slot = slotId,
+                times = NewReservationRequest.times(times.map { it.id }),
+                companionOf = mainReservationId, // the gateway only allows the pair when created in the same flow
+            )
+            val created = ReservationApi.createReservation(request).getOrNull() ?: return false
+            created.id?.let { attachQr(it, created.qrValue, withLogo) }
+            true
+        } catch (e: Exception) { Log.e("FlowVM", "Error addon: ${e.javaClass.simpleName}"); false }
     }
 
     // ═══════════════════════════════════════════════════════════
     // Update individual reservation (editing)
+    // The gateway cannot change date/slot/times of a reservation: editing cancels the old one and
+    // books the new one. If the new booking fails, the old one is restored on a best-effort basis.
     // ═══════════════════════════════════════════════════════════
 
-    suspend fun updateIndividualReservation(): Boolean {
-        val reservationId = individualReservationInfo?.id ?: return false
+    suspend fun updateIndividualReservation(withLogo: Bitmap? = null): Boolean {
+        val old = individualReservationInfo ?: return false
+        val oldId = old.id ?: return false
+        val userId = UserManager.getUser()?.id ?: return false
         val date = _selectedDate.value ?: return false
         val space = _selectedSpace.value ?: return false
         val slots = _selectedSlots.value; if (slots.isEmpty()) return false
-
-        val mappedTimes = slots.map { mapOf("gaming_space_times_id" to GamingSpaceTimeId(id = it.id)) }
         val formattedDate = try { dateFormatter.format(dateFormatter.parse(date)!!) } catch (_: Exception) { return false }
 
-        val wrapper = ReservationWrapper(
-            id = reservationId, status = "active", slot = space.slots.first().id,
-            date = formattedDate, user = null, team = null, training = null,
-            qrImage = null, qrValue = null, timesContainer = mappedTimes, peripheralLoans = null
-        )
         _isProcessing.value = true
         return try {
-            val result = ReservationApi.updateReservation(wrapper)
-            _reservationSuccess.value = result.isSuccess; result.isSuccess
-        } catch (e: Exception) { Log.e("FlowVM", "Error updating individual: ${e.message}"); false }
+            // Cancel first: users without a confirmed DNI may only hold one reservation.
+            if (ReservationApi.deleteReservation(oldId).isFailure) return false
+            val success = bookIndividual(userId, formattedDate, space, slots, withLogo)
+            if (!success) restoreReservation(old, userId, withLogo)
+            _reservationSuccess.value = success; success
+        } catch (e: Exception) { Log.e("FlowVM", "Error updating individual: ${e.javaClass.simpleName}"); false }
         finally { _isProcessing.value = false }
+    }
+
+    private suspend fun restoreReservation(old: Reservation, userId: String, withLogo: Bitmap?) {
+        runCatching {
+            val request = NewReservationRequest(
+                date = old.date, user = userId, slot = old.slot.id,
+                times = NewReservationRequest.times(old.times.map { it.id }),
+            )
+            ReservationApi.createReservation(request).getOrNull()?.let { restored ->
+                restored.id?.let { attachQr(it, restored.qrValue, withLogo) }
+            }
+        }.onFailure { Log.e("FlowVM", "Could not restore reservation: ${it.javaClass.simpleName}") }
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -748,35 +755,27 @@ class ReservationFlowViewModel(
         _isProcessing.value = true
         return try {
             val trainingResult = TrainingApi.createTraining(TrainingRequest(
-                status = "active", type = typeValue, startDate = formattedDate,
+                type = typeValue, startDate = formattedDate,
                 time = timeString, team = teamId, notes = _reservationNotes.value,
                 players = playerIds.map { mapOf("users_id" to it) }, reserves = emptyList()
             ))
             val trainingId = trainingResult.getOrNull()?.id ?: return false
             val reserveIds = mutableListOf<Int>()
-            val mappedTimes = slots.map { mapOf("gaming_space_times_id" to GamingSpaceTimeId(id = it.id)) }
 
             for (playerId in playerIds) {
-                val reservation = ReservationWrapper(
-                    id = null, status = "active", slot = space.slots.first().id,
-                    date = formattedDate, user = playerId, team = teamId, training = trainingId,
-                    qrImage = null, qrValue = null, timesContainer = mappedTimes, peripheralLoans = emptyList()
+                val request = NewReservationRequest(
+                    date = formattedDate, user = playerId, slot = space.slots.first().id,
+                    team = teamId, training = trainingId,
+                    times = NewReservationRequest.times(slots.map { it.id }),
                 )
-                val reserveResult = ReservationApi.createReservation(reservation)
-                val reserveResponse = reserveResult.getOrNull() ?: continue
-                reserveResponse.id?.let { reserveIds.add(it) }
-                if (reserveResponse.qrValue != null && reserveResponse.id != null) {
-                    val qr = generateQrBitmap(reserveResponse.qrValue, logoBitmap = withLogo)
-                    if (qr != null) {
-                        val qrImage = UploadImageService().uploadQrBitmap(qr, "${reserveResponse.qrValue}.jpg")
-                        ReservationApi.updateReservation(reservation.copy(id = reserveResponse.id, qrImage = qrImage, qrValue = reserveResponse.qrValue))
-                    }
-                }
+                val created = ReservationApi.createReservation(request).getOrNull() ?: continue
+                val reserveId = created.id ?: continue
+                reserveIds.add(reserveId)
+                attachQr(reserveId, created.qrValue, withLogo)
             }
             if (reserveIds.isEmpty()) return false
             TrainingApi.linkReservesToTraining(trainingId, reserveIds)
-            // Send email to each player
-            sendTeamReservationEmails(formattedDate, space.device, slots)
+            reserveIds.forEach { sendReservationEmail(isIndividual = false, reservationId = it) }
             _reservationSuccess.value = true; true
         } catch (e: Exception) { Log.e("FlowVM", "Error team reservation: ${e.message}"); false }
         finally { _isProcessing.value = false }
@@ -829,14 +828,11 @@ class ReservationFlowViewModel(
         _isProcessing.value = true
         return try {
             val result = TrainingApi.createTraining(TrainingRequest(
-                status = "active", type = "virtual", startDate = formattedDate,
+                type = "virtual", startDate = formattedDate,
                 time = _selectedTime.value, team = teamId, notes = _reservationNotes.value,
                 players = playerIds.map { mapOf("users_id" to it) }, reserves = emptyList()
             ))
-            if (result.isSuccess) {
-                // Send email to each player
-                sendVirtualTrainingEmails(formattedDate, _selectedTime.value)
-            }
+            // No email: the gateway only sends reservation-based notifications (AUTH-5).
             _reservationSuccess.value = result.isSuccess; result.isSuccess
         } catch (e: Exception) { Log.e("FlowVM", "Error virtual: ${e.message}"); false }
         finally { _isProcessing.value = false }
@@ -868,102 +864,14 @@ class ReservationFlowViewModel(
     // Email sending via Directus Flows
     // ═══════════════════════════════════════════════════════════
 
-    private fun sendIndividualReservationEmail(date: String, device: String, times: List<GamingSpaceTime>) {
-        val user = UserManager.getUser() ?: return
-        Log.d("FlowVM", ">>> User: ${user?.id}, email: '${user?.email}'")
-        if (user == null) { Log.w("FlowVM", ">>> User is NULL, aborting email"); return }
-        val email = user.email; if (email.isBlank()) return
-        if (email.isBlank()) { Log.w("FlowVM", ">>> Email is BLANK, aborting email"); return }
-        Log.d("FlowVM", ">>> Sending email to: $email")
-        val sortedTimes = times.sortedBy { it.value }.joinToString(" - ") { it.time }
-        val extraBlock = buildExtraBlock(date)
-
+    /** The server builds and sends the email from the reservation record. Failures never block the booking. */
+    private fun sendReservationEmail(isIndividual: Boolean, reservationId: Int) {
         viewModelScope.launch {
-            Log.d("FlowVM", ">>> About to call triggerEmailFlow")
-
-            try {
-                val result = TrainingApi.triggerEmailFlow(
-                    isIndividual = true,
-                    body = mapOf(
-                        "email" to email,
-                        "first_name" to (user.firstName ?: ""),
-                        "date" to date,
-                        "times" to sortedTimes,
-                        "device" to device,
-                        "extra_block" to extraBlock
-                    )
-                )
-                Log.d("FlowVM", ">>> triggerEmailFlow result: $result")
-
-            } catch (e: Exception) {
-                Log.e("FlowVM", "Error email: ${e.message}")
-            }
+            TrainingApi.triggerEmailFlow(isIndividual = isIndividual, reservationId = reservationId)
+                .onFailure { Log.w("FlowVM", "Email flow failed: ${it.javaClass.simpleName}") }
         }
     }
 
-    /** Send email to each player after creating a centre team training (like iOS sendTeamReservationEmail per player) */
-    private fun sendTeamReservationEmails(date: String, device: String, times: List<GamingSpaceTime>) {
-        val sortedTimes = times.sortedBy { it.value }.joinToString(" - ") { it.time }
-
-        _selectedPlayers.value.forEach { username ->
-            val teamUser = _teamPlayers.value.firstOrNull { it.userId.username == username } ?: return@forEach
-            val email = teamUser.userId.email ?: return@forEach
-            if (email.isBlank()) return@forEach
-
-            viewModelScope.launch {
-                try {
-                    TrainingApi.triggerEmailFlow(
-                        isIndividual = false,
-                        body = mapOf(
-                            "email" to email,
-                            "first_name" to username,
-                            "date" to date,
-                            "times" to sortedTimes,
-                            "device" to device
-                        )
-                    )
-                } catch (e: Exception) { Log.e("FlowVM", "Error team email for $username: ${e.message}") }
-            }
-        }
-    }
-
-    /** Send email to each player after creating a virtual team training (like iOS sendVirtualTrainingEmail per player) */
-    private fun sendVirtualTrainingEmails(date: String, time: String) {
-        _selectedPlayers.value.forEach { username ->
-            val teamUser = _teamPlayers.value.firstOrNull { it.userId.username == username } ?: return@forEach
-            val email = teamUser.userId.email ?: return@forEach
-            if (email.isBlank()) return@forEach
-
-            viewModelScope.launch {
-                try {
-                    TrainingApi.triggerEmailFlow(
-                        isIndividual = false,
-                        body = mapOf(
-                            "email" to email,
-                            "first_name" to username,
-                            "date" to date,
-                            "times" to time,
-                            "device" to "Virtual"
-                        )
-                    )
-                } catch (e: Exception) { Log.e("FlowVM", "Error virtual email for $username: ${e.message}") }
-            }
-        }
-    }
-
-    private fun buildExtraBlock(date: String): String {
-        if (_wantsSimulator.value && _simulatorSelectedSlots.value.isNotEmpty()) {
-            val device = _simulatorSpace.value?.device ?: return ""
-            val times = _simulatorSelectedSlots.value.sortedBy { it.value }.joinToString(" - ") { it.time }
-            return "<p><strong><u>Reserva extra incluida:</u></strong><br><strong>Fecha:</strong> $date<br><strong>Hora:</strong> $times<br><strong>Dispositivo:</strong> $device</p>"
-        }
-        if (_wantsExtraSpace.value && _extraSpaceSelectedSlots.value.isNotEmpty()) {
-            val device = _extraSpace.value?.device ?: return ""
-            val times = _extraSpaceSelectedSlots.value.sortedBy { it.value }.joinToString(" - ") { it.time }
-            return "<p><strong><u>Reserva extra incluida:</u></strong><br><strong>Fecha:</strong> $date<br><strong>Hora:</strong> $times<br><strong>Dispositivo:</strong> $device</p>"
-        }
-        return ""
-    }
 
     // ═══════════════════════════════════════════════════════════
     // Data classes

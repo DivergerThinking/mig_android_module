@@ -65,9 +65,9 @@ data class Split(
 )
 
 // 📌 **Inscripción a torneo**
+/** Body of `POST tournament_inscriptions`: the gateway accepts id_user, id_team, id_tournament, alias, email. */
 data class TournamentInscriptionRequest(
     val alias: String,
-    val status: String = "published",
     @SerializedName("id_user") val idUser: String?,
     @SerializedName("id_tournament") val idTournament: Int,
     @SerializedName("id_team") val idTeam: String?,

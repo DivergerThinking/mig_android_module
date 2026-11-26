@@ -21,6 +21,7 @@ internal object MigHttp {
         OkHttpClient.Builder()
             .cookieJar(cookieJar)
             .addInterceptor(GatewayRequestInterceptor { EnvironmentManager.getOrigin() })
+            .addInterceptor(GatewayWriteInterceptor())
             .addInterceptor(RateLimitInterceptor())
             .addInterceptor(StatusLoggingInterceptor())
             .build()

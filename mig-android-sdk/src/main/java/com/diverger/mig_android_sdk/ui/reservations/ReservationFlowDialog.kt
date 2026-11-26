@@ -137,7 +137,7 @@ fun ReservationFlowDialog(
                                         coroutineScope.launch {
                                             viewModel.resetSimulatorSelection()
                                             viewModel.resetExtraSpaceSelection()
-                                            val success = if (viewModel.isEditing) viewModel.updateIndividualReservation() else viewModel.createReservation(userId, logoBitmap)
+                                            val success = if (viewModel.isEditing) viewModel.updateIndividualReservation(logoBitmap) else viewModel.createReservation(userId, logoBitmap)
                                             val msg = if (success) context.getString(R.string.booking_creation_success) else context.getString(R.string.booking_creation_failure)
                                             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                             if (success) onReservationSuccess()
@@ -578,11 +578,11 @@ private fun BottomButtons(
                     }
                     val success = when {
                         isEditingTeam -> { if (vm.isVirtualTeam) vm.updateVirtualTeamReservation() else vm.updateCenterTeamReservation() }
-                        isAskExtraSpaceStep -> { vm.resetSimulatorSelection(); vm.resetExtraSpaceSelection(); if (vm.isEditing) vm.updateIndividualReservation() else vm.createReservation(userId, logoBitmap) }
-                        isSimulatorSlotStep || isExtraSlotStep -> { if (vm.isEditing) vm.updateIndividualReservation() else vm.createReservation(userId, logoBitmap) }
+                        isAskExtraSpaceStep -> { vm.resetSimulatorSelection(); vm.resetExtraSpaceSelection(); if (vm.isEditing) vm.updateIndividualReservation(logoBitmap) else vm.createReservation(userId, logoBitmap) }
+                        isSimulatorSlotStep || isExtraSlotStep -> { if (vm.isEditing) vm.updateIndividualReservation(logoBitmap) else vm.createReservation(userId, logoBitmap) }
                         isVirtualLastStep && !personalReservation -> vm.createVirtualTeamReservation()
                         isSlotStepNoAddon && !personalReservation -> vm.createTeamReservation(logoBitmap)
-                        isSlotStepNoAddon && vm.isEditing -> vm.updateIndividualReservation()
+                        isSlotStepNoAddon && vm.isEditing -> vm.updateIndividualReservation(logoBitmap)
                         isSlotStepNoAddon -> vm.createReservation(userId, logoBitmap)
                         else -> vm.createReservation(userId, logoBitmap)
                     }

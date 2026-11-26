@@ -27,13 +27,13 @@ interface ReservationService {
 
     @POST("gaming_space_reserves")
     suspend fun createReservation(
-        @Body reservation: ReservationWrapper,
+        @Body reservation: NewReservationRequest,
     ): ReservationCreatedResponse
 
     @PATCH("gaming_space_reserves/{id}")
-    suspend fun updateReservation(
+    suspend fun attachQrImage(
         @Path("id") id: Int,
-        @Body reservation: ReservationWrapper,
+        @Body body: ReservationQrPatch,
     ): ReservationCreatedResponse
 
     @DELETE("gaming_space_reserves/{id}")
@@ -111,7 +111,7 @@ object ReservationApi {
         }
     }
 
-    suspend fun createReservation(reservation: ReservationWrapper): Result<ReservationCreated> {
+    suspend fun createReservation(reservation: NewReservationRequest): Result<ReservationCreated> {
         return try {
             val response = service.createReservation(reservation).data
             Result.success(response) // ✅ Si se ejecuta correctamente, devolvemos `Result.success`
@@ -121,9 +121,9 @@ object ReservationApi {
     }
 
 
-    suspend fun updateReservation(reservation: ReservationWrapper): Result<ReservationCreated> {
+    suspend fun attachQrImage(reservationId: Int, qrImage: String): Result<ReservationCreated> {
         return try {
-            val response = service.updateReservation(reservation.id!!, reservation).data
+            val response = service.attachQrImage(reservationId, ReservationQrPatch(qrImage)).data
             Result.success(response) // ✅ Si se ejecuta correctamente, devolvemos `Result.success`
         } catch (e: Exception) {
             Result.failure(e) // ✅ Si hay error, devolvemos `Result.failure`
@@ -184,23 +184,6 @@ data class ReservationCreated(
 )
 
 data class ReservationCreatedResponse(val data: ReservationCreated)
-
-data class ReservationWrapper(
-    val id: Int?,
-    val status: String?,
-    val slot: Int,
-    val date: String,
-    val user: String?,
-    val team: String?,
-    val training: String?,
-    @SerializedName("qrImage") val qrImage: String?,
-    @SerializedName("qrValue") val qrValue: String?,
-    @SerializedName("times") val timesContainer: List<Map<String, GamingSpaceTimeId>>,
-    @SerializedName("peripheral_loans") val peripheralLoans: List<Int>?,
-) {
-    // Extraemos `gaming_space_times_id` correctamente
-    val times: List<GamingSpaceTimeId> get() = timesContainer.mapNotNull { it["gaming_space_times_id"] }
-}
 
 /*data class Slot(
     val id: Int,
