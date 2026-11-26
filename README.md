@@ -10,7 +10,7 @@ repositories {
 }
 
 dependencies {
-    implementation("com.github.DivergerThinking:mig_android_module:2.0.9")
+    implementation("com.github.DivergerThinking:mig_android_module:3.0.0")
 }
 ```
 
