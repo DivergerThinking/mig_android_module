@@ -69,6 +69,7 @@ class MIGSDKViewModel internal constructor(
                 UserManager.initialize(profile).getOrThrow()
                 _user.value = UserManager.getUser()
             } catch (e: Exception) {
+                runCatching { android.util.Log.w("MIGNetwork", "Module start failed: ${e.javaClass.simpleName}: ${e.message}") }
                 _error.value = MIGAuthError.from(e)
             } finally {
                 _isLoading.value = false

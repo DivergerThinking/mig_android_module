@@ -38,7 +38,8 @@ internal class HttpSessionEndpoint(
                     SessionOpenResult.Failure(MIGAuthError.fromSessionStatus(response.code, code))
                 }
             }
-        } catch (_: IOException) {
+        } catch (e: IOException) {
+            runCatching { android.util.Log.w("MIGNetwork", "POST ${request.url.host}/api/member/session/ failed: ${e.javaClass.simpleName}: ${e.message}") }
             SessionOpenResult.Failure(MIGAuthError.ServiceUnavailable)
         }
     }
