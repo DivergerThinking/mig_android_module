@@ -48,7 +48,7 @@ publishing {
         create<MavenPublication>("release") {
             groupId = "com.github.DivergerThinking"
             artifactId = "mig-android-module"
-            version = "3.0.0"
+            version = "3.0.1"
 
             afterEvaluate {
                 from(components["release"])
